@@ -64,44 +64,62 @@ def rule(css, selector):
     return found
 
 
+def resolve_value(value, tokens):
+    """Replace var(--x) with the token in effect, so rules are judged by their real color."""
+    return re.sub(r"var\((--[\w-]+)\)", lambda m: tokens.get(m.group(1), "UNDEFINED"), value)
+
+
+def resolved(declarations, prop, tokens):
+    return resolve_value(declarations.get(prop, "UNSET"), tokens)
+
+
 class ThemeTest(unittest.TestCase):
     def pages(self):
         return [n for n in PAGES if (ROOT / n).exists()]
 
-    def test_canvas_and_text_are_opaque_in_both_schemes(self):
+    def test_rules_use_the_theme_tokens(self):
+        # The tokens could be perfect while a rule ignores them, so pin the rules.
         for page in self.pages():
             css = style_of(page)
             for name in ("html", "body"):
                 r = rule(css, name)
-                self.assertIn("background-color", r, f"{page}: {name} has no background-color")
-                self.assertIn("color", r, f"{page}: {name} has no color")
-            for dark in (False, True):
-                t = theme_tokens(css, dark)
-                for token in ("--bg", "--fg", "--link", "--visited", "--focus"):
-                    self.assertRegex(
-                        t.get(token, ""), r"^#[0-9a-fA-F]{6}$", f"{page} dark={dark} {token}"
-                    )
+                self.assertEqual(r.get("background-color"), "var(--bg)", f"{page}: {name}")
+                self.assertEqual(r.get("color"), "var(--fg)", f"{page}: {name}")
+            self.assertEqual(rule(css, "a").get("color"), "var(--link)", page)
+            self.assertEqual(rule(css, "a:visited").get("color"), "var(--visited)", page)
+            self.assertEqual(
+                rule(css, "a:focus-visible").get("outline"), "2px solid var(--focus)", page
+            )
 
-    def test_text_and_links_reach_wcag_aa(self):
+    def test_resolved_colors_are_opaque_and_readable_in_both_schemes(self):
         for page in self.pages():
             css = style_of(page)
             for dark in (False, True):
                 t = theme_tokens(css, dark)
-                for fg in ("--fg", "--link", "--visited"):
-                    self.assertGreaterEqual(
-                        contrast(t[fg], t["--bg"]), 4.5, f"{page} dark={dark} {fg}"
-                    )
-                self.assertGreaterEqual(
-                    contrast(t["--focus"], t["--bg"]), 3.0, f"{page} dark={dark} focus"
-                )
+                where = f"{page} dark={dark}"
+                canvas = resolved(rule(css, "html"), "background-color", t)
+                body_bg = resolved(rule(css, "body"), "background-color", t)
+                text = resolved(rule(css, "body"), "color", t)
+                link = resolved(rule(css, "a"), "color", t)
+                visited = resolved(rule(css, "a:visited"), "color", t)
+                outline = rule(css, "a:focus-visible")["outline"].split()[-1]
+                focus = resolve_value(outline, t)
+                for label, value in (
+                    ("html bg", canvas), ("body bg", body_bg), ("text", text),
+                    ("link", link), ("visited", visited), ("focus", focus),
+                ):
+                    self.assertRegex(value, r"^#[0-9a-fA-F]{6}$", f"{where}: {label} is {value}")
+                self.assertEqual(canvas, body_bg, where)
+                for label, fg in (("text", text), ("link", link), ("visited", visited)):
+                    self.assertGreaterEqual(contrast(fg, body_bg), 4.5, f"{where}: {label}")
+                self.assertGreaterEqual(contrast(focus, body_bg), 3.0, f"{where}: focus ring")
 
     def test_links_have_visible_keyboard_focus(self):
         for page in self.pages():
             css = style_of(page)
             r = rule(css, "a:focus-visible")
-            self.assertTrue(r.get("outline", "").startswith("2px solid"), f"{page}: {r}")
-            self.assertIn("outline-offset", r)
-            self.assertIn("color", rule(css, "a:visited"))
+            self.assertIn("outline-offset", r, page)
+            self.assertIn("color", rule(css, "a:visited"), page)
 
     def test_links_are_touch_sized(self):
         for page in self.pages():
