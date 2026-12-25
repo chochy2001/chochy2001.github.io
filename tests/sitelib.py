@@ -1,5 +1,4 @@
 """Shared helpers for the static site contract tests (standard library only)."""
-import json
 import struct
 import subprocess
 from html.parser import HTMLParser
@@ -58,10 +57,6 @@ class Page(HTMLParser):
 
 def load_page(name):
     return Page((ROOT / name).read_text(encoding="utf-8"))
-
-
-def load_manifest():
-    return json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
 
 
 def tracked_files():

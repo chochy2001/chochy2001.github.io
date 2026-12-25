@@ -8,8 +8,9 @@ Static bridge page for the old Formulae Pro web address. The web app now lives a
 
 - `index.html`: bridge page with links to the app, the official site, support, privacy and terms.
   Marked `noindex, follow` so search engines keep indexing `formulaeapps.com`.
-- `404.html`: Spanish not-found page for old Flutter paths, with the same links.
-- `manifest.json` and `favicon.png`, `icons/`: web app manifest and its icons.
+- `404.html`: Spanish not-found page for old Flutter paths, with links to the app, the official site and support.
+- `favicon.png`: 32x32 icon, the one in use by Formulae Pro. There is no web app manifest on purpose:
+  this page only points to the real app, so browsers must not offer to install it.
 - `.nojekyll`: GitHub Pages serves the files as they are, without running Jekyll.
 
 ## Same origin, other sites
@@ -24,7 +25,7 @@ Static bridge page for the old Formulae Pro web address. The web app now lives a
 python3 -I -m unittest discover -s tests
 ```
 
-`tests/` checks the manifest and icons, that every asset is referenced, light and dark contrast
+`tests/` checks that there is no manifest or stale icon/splash assets, that every asset is referenced, light and dark contrast
 (WCAG AA), focus styles, the 404 page and the SEO metas. CI (`.github/workflows/ci.yml`)
 runs the same command on every pull request and on pushes to `main`.
 
