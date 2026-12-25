@@ -65,35 +65,47 @@ def rule(css, selector):
 
 
 class ThemeTest(unittest.TestCase):
+    def pages(self):
+        return [n for n in PAGES if (ROOT / n).exists()]
+
     def test_canvas_and_text_are_opaque_in_both_schemes(self):
-        css = style_of("index.html")
-        for name in ("html", "body"):
-            r = rule(css, name)
-            self.assertIn("background-color", r, f"{name} has no background-color")
-            self.assertIn("color", r, f"{name} has no color")
-        for dark in (False, True):
-            t = theme_tokens(css, dark)
-            for token in ("--bg", "--fg", "--link", "--visited", "--focus"):
-                self.assertRegex(t.get(token, ""), r"^#[0-9a-fA-F]{6}$", f"dark={dark} {token}")
+        for page in self.pages():
+            css = style_of(page)
+            for name in ("html", "body"):
+                r = rule(css, name)
+                self.assertIn("background-color", r, f"{page}: {name} has no background-color")
+                self.assertIn("color", r, f"{page}: {name} has no color")
+            for dark in (False, True):
+                t = theme_tokens(css, dark)
+                for token in ("--bg", "--fg", "--link", "--visited", "--focus"):
+                    self.assertRegex(
+                        t.get(token, ""), r"^#[0-9a-fA-F]{6}$", f"{page} dark={dark} {token}"
+                    )
 
     def test_text_and_links_reach_wcag_aa(self):
-        css = style_of("index.html")
-        for dark in (False, True):
-            t = theme_tokens(css, dark)
-            for fg in ("--fg", "--link", "--visited"):
-                self.assertGreaterEqual(contrast(t[fg], t["--bg"]), 4.5, f"dark={dark} {fg}")
-            self.assertGreaterEqual(contrast(t["--focus"], t["--bg"]), 3.0, f"dark={dark} focus")
+        for page in self.pages():
+            css = style_of(page)
+            for dark in (False, True):
+                t = theme_tokens(css, dark)
+                for fg in ("--fg", "--link", "--visited"):
+                    self.assertGreaterEqual(
+                        contrast(t[fg], t["--bg"]), 4.5, f"{page} dark={dark} {fg}"
+                    )
+                self.assertGreaterEqual(
+                    contrast(t["--focus"], t["--bg"]), 3.0, f"{page} dark={dark} focus"
+                )
 
     def test_links_have_visible_keyboard_focus(self):
-        css = style_of("index.html")
-        r = rule(css, "a:focus-visible")
-        self.assertTrue(r.get("outline", "").startswith("2px solid"), r)
-        self.assertIn("outline-offset", r)
-        self.assertIn("color", rule(css, "a:visited"))
+        for page in self.pages():
+            css = style_of(page)
+            r = rule(css, "a:focus-visible")
+            self.assertTrue(r.get("outline", "").startswith("2px solid"), f"{page}: {r}")
+            self.assertIn("outline-offset", r)
+            self.assertIn("color", rule(css, "a:visited"))
 
     def test_links_are_touch_sized(self):
-        r = rule(style_of("index.html"), "a")
-        self.assertEqual(r.get("min-height"), "44px")
+        for page in self.pages():
+            self.assertEqual(rule(style_of(page), "a").get("min-height"), "44px", page)
 
     def test_secondary_links_point_to_official_site(self):
         hrefs = {a.get("href") for a in load_page("index.html").find("a")}
@@ -107,9 +119,13 @@ class ThemeTest(unittest.TestCase):
             self.assertIn(expected, hrefs)
 
     def test_theme_color_meta_follows_scheme(self):
-        metas = load_page("index.html").find("meta", name="theme-color")
-        self.assertEqual({m.get("media") for m in metas},
-                         {"(prefers-color-scheme: light)", "(prefers-color-scheme: dark)"})
+        for page in self.pages():
+            metas = load_page(page).find("meta", name="theme-color")
+            self.assertEqual(
+                {m.get("media") for m in metas},
+                {"(prefers-color-scheme: light)", "(prefers-color-scheme: dark)"},
+                page,
+            )
 
 
 if __name__ == "__main__":
